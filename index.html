@@ -370,7 +370,7 @@ button.plain{background:none;border:1px solid var(--line);color:var(--ink)}
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,writeBatch,getDocs}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,indexedDBLocalPersistence}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import{getStorage,ref as sRef,uploadBytesResumable,getDownloadURL}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 
 const firebaseConfig = {apiKey:"AIzaSyBvtANGNk5qaVXukcCf1EcsPQaQVGz23R8",authDomain:"suma-control-financiero.firebaseapp.com",projectId:"suma-control-financiero",storageBucket:"suma-control-financiero.firebasestorage.app",messagingSenderId:"241219659431",appId:"1:241219659431:web:f249431f61d878568b9d82"};
@@ -429,7 +429,9 @@ function vendida(p){return !!(p.venta&&p.venta.recordId);}
 function ingresoDe(p){return D.records.find(r=>r.id===(p.venta&&p.venta.recordId));}
 
 /* ---------- login ---------- */
-setPersistence(auth,browserLocalPersistence).catch(()=>{});
+/* La sesión se guarda en IndexedDB. Con localStorage (browserLocalPersistence) este Chrome no la conservaba
+   y cada recarga pedía entrar otra vez (revisado el 2026-11-28). */
+setPersistence(auth,indexedDBLocalPersistence).catch(()=>{});
 $("entrar").onclick=async()=>{const m=$("mail").value.trim(),p=$("pass").value;if(!m||!p){$("loginMsg").textContent="Correo y contraseña.";return;}
   try{$("loginMsg").textContent="";await signInWithEmailAndPassword(auth,m,p);}catch(e){$("loginMsg").textContent="No entró: "+e.code;}};
 $("salir").onclick=()=>signOut(auth);
