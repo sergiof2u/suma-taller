@@ -88,7 +88,10 @@ button.plain{background:none;border:1px solid var(--line);color:var(--ink)}
       <div class="header-title">Taller</div>
       <div class="header-sub"><span class="dot" id="dot"></span><span id="who">–</span></div>
     </div>
-    <button class="bt" id="salir" style="background:transparent;color:#fef9f0;border-color:#44403c">Salir</button>
+    <div style="display:flex;gap:6px">
+      <button class="bt" id="backup" style="background:transparent;color:#fef9f0;border-color:#44403c" title="Descarga todos los datos del taller en un archivo">Backup</button>
+      <button class="bt" id="salir" style="background:transparent;color:#fef9f0;border-color:#44403c">Salir</button>
+    </div>
   </div>
 
   <div class="wrap">
@@ -366,7 +369,7 @@ button.plain{background:none;border:1px solid var(--line);color:var(--ink)}
 
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,writeBatch}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,writeBatch,getDocs}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import{getStorage,ref as sRef,uploadBytesResumable,getDownloadURL}from'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 
@@ -430,6 +433,26 @@ setPersistence(auth,browserLocalPersistence).catch(()=>{});
 $("entrar").onclick=async()=>{const m=$("mail").value.trim(),p=$("pass").value;if(!m||!p){$("loginMsg").textContent="Correo y contraseña.";return;}
   try{$("loginMsg").textContent="";await signInWithEmailAndPassword(auth,m,p);}catch(e){$("loginMsg").textContent="No entró: "+e.code;}};
 $("salir").onclick=()=>signOut(auth);
+
+/* ---------- backup: descarga todas las colecciones del taller y sus registros del libro general ----------
+   Lee directo de Firestore, no de lo que hay en pantalla, para que la copia no dependa de que todo haya cargado.
+   Los registros del taller (los que tienen `linea`) viven en `records`, compartida con el financiero: van aparte,
+   para que el archivo se pueda leer solo. El backup del financiero también los trae. */
+const COLECCIONES_TALLER=["material","piezas","horas","conteos","precios","materiales","proveedores","personas","clases"];
+$("backup").onclick=async()=>{
+  const b=$("backup");b.disabled=true;b.textContent="…";
+  try{
+    const out={version:1,app:"Taller Suma",updatedAt:new Date().toISOString(),colecciones:{}};
+    for(const c of COLECCIONES_TALLER){const s=await getDocs(collection(db,"taller_"+c));out.colecciones["taller_"+c]=s.docs.map(d=>({id:d.id,...d.data()}));}
+    const r=await getDocs(collection(db,"records"));
+    out.records_del_taller=r.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.linea&&LINEAS.includes(x.linea));
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));
+    a.download="backup_taller_"+hoy()+".json";document.body.appendChild(a);a.click();a.remove();
+    toast("✓ Backup descargado");
+  }catch(e){toast("⚠ "+e.message);}
+  b.disabled=false;b.textContent="Backup";
+};
 onAuthStateChanged(auth,u=>{
   if(u){$("login").style.display="none";$("app").hidden=false;$("who").textContent=u.email;$("pass").value="";init();}
   else{$("login").style.display="flex";$("app").hidden=true;$("who").textContent="–";}
